@@ -1,18 +1,22 @@
-﻿import { useEffect, useMemo, useState } from 'react';
-import { createCustomList, STANDALONE_EXPIRY_HOURS } from '../lib/customLists';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { createCustomList, STANDALONE_EXPIRY_HOURS, isCustomListShow, resolveCustomListShowId } from '../lib/customLists';
 
 export default function CustomListManager({ shows = [], selectedShowId = '', groups = [], onGroupsChange }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [numbers, setNumbers] = useState('');
-  const [showId, setShowId] = useState(selectedShowId);
+  const [showId, setShowId] = useState(() =>
+    resolveCustomListShowId('', selectedShowId, null, shows));
+  const previousSelectedShowId = useRef(selectedShowId);
   const [expiryHours, setExpiryHours] = useState('');
   const [error, setError] = useState('');
   const [review, setReview] = useState([]);
-  const eligibleShows = useMemo(() => shows.filter(show => show.status === 'ready' && !show.teamGroup && !/:group:[1-9][0-9]{0,2}$/.test(show.showId)), [shows]);
+  const eligibleShows = useMemo(() => shows.filter(isCustomListShow), [shows]);
 
   useEffect(() => {
-    if (selectedShowId && eligibleShows.some(show => show.showId === selectedShowId)) setShowId(selectedShowId);
+    const previous = previousSelectedShowId.current;
+    previousSelectedShowId.current = selectedShowId;
+    setShowId(current => resolveCustomListShowId(current, selectedShowId, previous, eligibleShows));
   }, [selectedShowId, eligibleShows]);
 
   const publish = next => onGroupsChange?.(next);
@@ -86,7 +90,7 @@ export default function CustomListManager({ shows = [], selectedShowId = '', gro
           ) : null}
 
           <label className="mb-1 block text-sm" htmlFor="custom-list-numbers">Paste numbers</label>
-          <textarea id="custom-list-numbers" rows={4} value={numbers} onChange={event => setNumbers(event.target.value)} className="mb-2 w-full rounded bg-gray-700 p-2 font-mono text-sm" placeholder="One number per line or comma-separated; include + and country code" />
+          <textarea id="custom-list-numbers" rows={4} value={numbers} onChange={event => setNumbers(event.target.value)} className="mb-2 w-full rounded bg-gray-700 p-2 font-mono text-sm" placeholder="One number per line or comma-separated; UK 07… or +country code" />
           {review.length ? <ul className="mb-2 list-disc pl-5 text-xs text-amber-200">{review.map((item, index) => <li key={`${item.original}-${index}`}><span className="font-mono">{item.original}</span> — {item.reason.replaceAll('_', ' ')}</li>)}</ul> : null}
           {error ? <p role="alert" className="mb-2 text-sm text-amber-200">{error}</p> : null}
           <button type="button" className="rounded bg-green-700 px-4 py-2 disabled:opacity-50" onClick={saveGroup}>Add list</button>
