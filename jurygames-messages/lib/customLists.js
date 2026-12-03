@@ -2,6 +2,17 @@ const { groupInternationalRecipients, normalizePhoneNumber } = require('./phoneN
 
 const STANDALONE_EXPIRY_HOURS = [1, 2, 4, 8, 24];
 
+function isCustomListShow(show) {
+  return show.status === 'ready' && !show.teamGroup &&
+    typeof show.showId === 'string' && Boolean(show.showId) &&
+    !/:group:[1-9][0-9]{0,2}$/.test(show.showId);
+}
+
+function resolveCustomListShowId(currentShowId, selectedShowId, previousSelectedShowId, shows) {
+  const candidate = selectedShowId !== previousSelectedShowId ? selectedShowId : currentShowId;
+  return shows.some(show => show.showId === candidate && isCustomListShow(show)) ? candidate : '';
+}
+
 function createCustomList({ name, numbers, show = null, expiryHours } = {}, now = Date.now()) {
   const groupName = typeof name === 'string' ? name.trim() : '';
   if (!groupName || groupName.length > 80) return { ok: false, error: 'group_name_invalid' };
@@ -81,4 +92,4 @@ function createCustomList({ name, numbers, show = null, expiryHours } = {}, now 
   };
 }
 
-module.exports = { createCustomList, STANDALONE_EXPIRY_HOURS };
+module.exports = { createCustomList, STANDALONE_EXPIRY_HOURS, isCustomListShow, resolveCustomListShowId };

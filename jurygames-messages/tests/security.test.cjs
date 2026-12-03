@@ -6,7 +6,7 @@ const Twilio = require('twilio');
 const security = require('../lib/security');
 const { createSendPreviewHandler } = require('../lib/sendPreviewHandler');
 const { normalizePhoneNumber, groupInternationalRecipients } = require('../lib/phoneNumbers');
-const { createCustomList } = require('../lib/customLists');
+const { createCustomList, isCustomListShow, resolveCustomListShowId } = require('../lib/customLists');
 const { SummonsMessagingApiError, getSummonsMessagingShows, getSummonsShowRecipients } = require('../lib/summonsMessagingApi');
 const { validateSendGroup } = require('../lib/sendGroupAuthorization');
 
@@ -89,6 +89,25 @@ test('shared calling codes group by code without claiming a unique country; dupl
   assert.equal(grouped.needsReviewCount, 2);
   assert.deepEqual(grouped.needsReview.map(item => item.reason).sort(), ['country_unresolved', 'source_review_required']);
   assert.equal(grouped.consentStatus, 'not_recorded');
+});
+
+test('manual list selection matches available options and preserves explicit choices on refresh', () => {
+  const regular = { showId: 'synthetic-show', status: 'ready' };
+  const other = { showId: 'synthetic-other', status: 'ready' };
+  const team = { showId: 'synthetic-show:group:1', status: 'ready', teamGroup: 1 };
+  const shows = [regular, other, team];
+  assert.equal(isCustomListShow(team), false);
+  assert.equal(isCustomListShow({ ...team, teamGroup: undefined }), false);
+  assert.equal(resolveCustomListShowId('', team.showId, null, shows), '');
+  assert.equal(resolveCustomListShowId('', regular.showId, null, shows), regular.showId);
+  assert.equal(resolveCustomListShowId('', regular.showId, regular.showId, shows), '', 'refresh keeps standalone and its visible expiry selector');
+  assert.equal(resolveCustomListShowId(other.showId, regular.showId, regular.showId, shows), other.showId, 'refresh keeps a manually chosen show');
+  assert.equal(resolveCustomListShowId(regular.showId, team.showId, regular.showId, shows), '', 'switching to a split team clears the hidden stale show');
+  assert.equal(resolveCustomListShowId(regular.showId, regular.showId, regular.showId, [{ ...regular, status: 'cancelled' }]), '');
+  const created = createCustomList({ name: 'Synthetic standalone', numbers: '07946000000', expiryHours: 1 });
+  assert.equal(created.ok, true);
+  assert.equal(created.group.scope, 'standalone');
+  assert.deepEqual(created.group.list, ['+447946000000']);
 });
 
 test('custom lists use authoritative show expiry or require a short standalone expiry', () => {
